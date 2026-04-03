@@ -2,237 +2,214 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <title>Radio Link Alignment PRO</title>
+    <title>Radio Alignment PRO</title>
+    
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
     <style>
-        :root { --primary: #007aff; --success: #34c759; --bg: #f2f2f7; }
-        body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, sans-serif; background: var(--bg); overflow: hidden; }
+        :root { --neon-red: #ff1a1a; --neon-green: #1aff1a; --bg: #121212; }
+        body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, sans-serif; background: var(--bg); color: white; overflow: hidden; }
         
-        .instructions { background: #333; color: white; padding: 8px; text-align: center; font-size: 12px; font-weight: 500; }
-        #map { height: 40vh; width: 100%; border-bottom: 1px solid #ccc; }
-        #controls { height: calc(60vh - 35px); width: 100%; overflow-y: auto; padding: 8px; box-sizing: border-box; }
+        .instructions { background: #000; color: #fff; padding: 10px; text-align: center; font-size: 13px; border-bottom: 1px solid #333; }
+        #map { height: 40vh; width: 100%; }
+        #ui-container { height: 60vh; padding: 10px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
 
-        .card { background: white; padding: 10px; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        /* Frecce Neon */
+        .pointers-wrapper { display: flex; justify-content: space-around; align-items: center; margin: 10px 0; }
+        .arrow-box { text-align: center; width: 45%; }
+        .neon-svg { width: 100px; height: 100px; transition: transform 0.1s ease-out; filter: drop-shadow(0 0 5px rgba(255,0,0,0.5)); }
+        .neon-path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.2s; }
+        .label-arrow { font-size: 10px; font-weight: bold; margin-top: 5px; text-transform: uppercase; color: #888; }
+
+        /* Dati e Input */
+        .data-card { background: #1e1e1e; padding: 10px; border-radius: 12px; border: 1px solid #333; margin-bottom: 8px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        input { width: 100%; padding: 8px; border: 1px solid #444; border-radius: 8px; background: #2c2c2c; color: white; font-size: 16px; box-sizing: border-box; }
+        label { font-size: 10px; color: #aaa; margin-bottom: 4px; display: block; }
         
-        .result-box { text-align: center; padding: 4px; background: #f8f9fa; border-radius: 6px; border: 1px solid #eee; }
-        .val { display: block; font-size: 18px; font-weight: 800; color: var(--primary); line-height: 1.2; }
-        .unit { font-size: 9px; color: #666; text-transform: uppercase; }
-
-        .compass-container { text-align: center; margin: 5px 0; position: relative; height: 90px; }
-        #pointing-arrow { font-size: 70px; display: inline-block; transition: transform 0.1s ease-out; color: #ccc; line-height: 1; }
-        #pointing-arrow.aligned { color: var(--success); filter: drop-shadow(0 0 10px var(--success)); }
-
-        input { width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; background: #fafafa; box-sizing: border-box; }
-        label { font-size: 10px; font-weight: bold; margin-bottom: 2px; display: block; }
-
-        button { background: var(--primary); color: white; border: none; padding: 10px; border-radius: 8px; width: 100%; font-size: 14px; font-weight: 600; }
-        .layer-toggle { position: absolute; top: 45px; right: 8px; z-index: 1000; background: white; padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.2); font-size: 10px; font-weight: bold; }
+        .val-display { font-size: 18px; font-weight: bold; color: var(--neon-green); display: block; }
+        button { background: #007aff; color: white; border: none; padding: 12px; border-radius: 10px; width: 100%; font-size: 15px; font-weight: 600; }
+        
+        #gps-modal { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); display:none; z-index:9999; justify-content:center; align-items:center; text-align:center; padding:20px; box-sizing:border-box; }
     </style>
 </head>
 <body>
 
-<div class="instructions">Indicare sulla mappa il target ed inserire l'altezza dal suolo</div>
+<div id="gps-modal">
+    <div><h2>Sblocca Sensori</h2><p>L'iPhone richiede un'azione manuale per attivare Bussola e Audio.</p>
+    <button onclick="initSystem()">ATTIVA ORA</button></div>
+</div>
 
-<button class="layer-toggle" onclick="toggleMap()">SATELLITE / MAPPA</button>
+<div class="instructions">Indicare sulla mappa il target ed inserire l'altezza dal suolo</div>
 <div id="map"></div>
 
-<div id="controls">
-    <div class="card">
-        <div class="grid">
-            <div class="result-box">
-                <span class="unit">AZIMUT Target</span>
-                <span class="val" id="resAzimuth">-</span>
-            </div>
-            <div class="result-box">
-                <span class="unit">ELEVAZIONE</span>
-                <span class="val" id="resElevation">-</span>
-            </div>
+<div id="ui-container">
+    <div class="pointers-wrapper">
+        <div class="arrow-box">
+            <svg id="svg-vert" class="neon-svg" viewBox="0 0 100 100">
+                <path class="neon-path" d="M20,50 L80,50 M60,20 L85,50 L60,80" stroke="#ff1a1a" />
+            </svg>
+            <div class="label-arrow">Verticale (Alzo)</div>
+            <span id="txt-elevation" class="val-display">-°</span>
+        </div>
+        <div class="arrow-box">
+            <svg id="svg-horiz" class="neon-svg" viewBox="0 0 100 100">
+                <path class="neon-path" d="M20,50 L80,50 M60,20 L85,50 L60,80" stroke="#ff1a1a" />
+            </svg>
+            <div class="label-arrow">Orizzontale (Azimut)</div>
+            <span id="txt-azimuth" class="val-display">-°</span>
         </div>
     </div>
 
-    <div class="compass-container">
-        <div id="pointing-arrow">⬆</div>
-        <div style="font-size: 10px; color: #888;">Punta l'iPhone verso il target</div>
-    </div>
-
-    <div class="card">
+    <div class="data-card">
         <div class="grid">
-            <div>
-                <label>h1 iPhone (dal suolo)</label>
-                <input type="number" id="hIphone" value="1.5" step="0.1" oninput="calculate()">
-            </div>
-            <div>
-                <label>h2 Target (dal suolo)</label>
-                <input type="number" id="hTarget" value="10.0" step="0.1" oninput="calculate()">
-            </div>
+            <div><label>h1 iPhone (suolo m)</label><input type="number" id="hIphone" value="1.5" step="0.1" oninput="calculate()"></div>
+            <div><label>h2 Target (suolo m)</label><input type="number" id="hTarget" value="10.0" step="0.1" oninput="calculate()"></div>
         </div>
-        <div style="margin-top: 8px;">
-            <button id="audioBtn" onclick="initAudioAndSensors()">ATTIVA AUDIO E BUSSOLA</button>
-        </div>
+    </div>
+    
+    <div style="padding-bottom: 20px;">
+        <button id="mainBtn" onclick="document.getElementById('gps-modal').style.display='flex'">SBLOCCA AUDIO/BUSSOLA</button>
     </div>
 </div>
 
 <script>
     let map, myMarker, targetMarker;
-    let myCoords = null, targetCoords = null, myHeading = 0;
+    let myCoords = null, targetCoords = null, myHeading = 0, myPitch = 0;
+    let targetAzimuth = null, targetElevation = null;
     let myGroundAlt = 0, targetGroundAlt = 0;
-    let targetAzimuth = null;
-    let osmLayer, satLayer, isSat = false;
 
-    let audioCtx, oscillator, gainNode;
-    let audioInitialized = false;
-    let audioStatus = "off"; 
-    let pulseInterval;
+    // Audio
+    let audioCtx, osc, gain;
+    let audioRunning = false, beepTimer;
 
-    function initFreeMap() {
-        osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
-        satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{y}/{z}/{x}'); 
+    // Inizializzazione Mappa solo Satellite
+    function initMap() {
+        map = L.map('map', { zoomControl: false }).setView([41.9, 12.5], 13);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{y}/{y}/{x}', {
+            attribution: 'Esri Satellite'
+        }).addTo(map);
 
-        map = L.map('map', { layers: [osmLayer], zoomControl: false }).setView([myCoords.lat, myCoords.lng], 17);
-
-        myMarker = L.circleMarker([myCoords.lat, myCoords.lng], { color: 'white', fillColor: '#007aff', fillOpacity: 1, radius: 6 }).addTo(map);
-
-        map.on('click', function(e) {
+        map.on('click', (e) => {
             targetCoords = e.latlng;
             if (targetMarker) map.removeLayer(targetMarker);
             targetMarker = L.marker(targetCoords).addTo(map);
-            fetchElevations();
+            fetchAltitudes();
         });
+
+        navigator.geolocation.watchPosition(p => {
+            myCoords = { lat: p.coords.latitude, lng: p.coords.longitude };
+            if (!myMarker) {
+                myMarker = L.circleMarker(myCoords, {radius:8, color:'white', fillColor:'#007aff', fillOpacity:1}).addTo(map);
+                map.setView(myCoords, 18);
+            } else { myMarker.setLatLng(myCoords); }
+        }, null, {enableHighAccuracy: true});
     }
 
-    function toggleMap() {
-        if (isSat) { map.removeLayer(satLayer); map.addLayer(osmLayer); }
-        else { map.removeLayer(osmLayer); map.addLayer(satLayer); }
-        isSat = !isSat;
-    }
-
-    navigator.geolocation.watchPosition((pos) => {
-        myCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        if (!map) initFreeMap();
-        if (myMarker) myMarker.setLatLng([myCoords.lat, myCoords.lng]);
-    }, null, { enableHighAccuracy: true });
-
-    async function fetchElevations() {
-        if (!myCoords || !targetCoords) return;
+    async function fetchAltitudes() {
         const url = `https://api.open-elevation.com/api/v1/lookup?locations=${myCoords.lat},${myCoords.lng}|${targetCoords.lat},${targetCoords.lng}`;
         try {
-            const response = await fetch(url);
-            const data = await response.json();
-            if (data.results) {
-                myGroundAlt = data.results[0].elevation;
-                targetGroundAlt = data.results[1].elevation;
-                calculate();
-            }
-        } catch (e) {
-            console.error("Errore recupero quote terreno", e);
+            const res = await fetch(url);
+            const data = await res.json();
+            myGroundAlt = data.results[0].elevation;
+            targetGroundAlt = data.results[1].elevation;
             calculate();
-        }
+        } catch(e) { calculate(); }
     }
 
     function calculate() {
         if (!myCoords || !targetCoords) return;
-
-        const lat1 = myCoords.lat * Math.PI / 180;
-        const lon1 = myCoords.lng * Math.PI / 180;
-        const lat2 = targetCoords.lat * Math.PI / 180;
-        const lon2 = targetCoords.lng * Math.PI / 180;
-
+        
         // Azimut
+        const lat1 = myCoords.lat * Math.PI/180, lon1 = myCoords.lng * Math.PI/180;
+        const lat2 = targetCoords.lat * Math.PI/180, lon2 = targetCoords.lng * Math.PI/180;
         const dLon = lon2 - lon1;
         const y = Math.sin(dLon) * Math.cos(lat2);
-        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-        targetAzimuth = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-        document.getElementById("resAzimuth").innerText = targetAzimuth.toFixed(1) + "°";
+        const x = Math.cos(lat1)*Math.sin(lat2) - Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+        targetAzimuth = (Math.atan2(y, x) * 180/Math.PI + 360) % 360;
 
-        // Elevazione: (Quota Terreno B + Altezza Palo B) - (Quota Terreno A + Altezza Palo A)
-        const d = map.distance([myCoords.lat, myCoords.lng], [targetCoords.lat, targetCoords.lng]);
-        const h1_user = parseFloat(document.getElementById("hIphone").value) || 0;
-        const h2_user = parseFloat(document.getElementById("hTarget").value) || 0;
-        
-        const totalAltA = myGroundAlt + h1_user;
-        const totalAltB = targetGroundAlt + h2_user;
-        
-        const el = Math.atan2(totalAltB - totalAltA, d) * 180 / Math.PI;
-        document.getElementById("resElevation").innerText = el.toFixed(1) + "°";
-        
-        updateCompass();
+        // Elevazione con quote terreno
+        const dist = map.distance(myCoords, targetCoords);
+        const h1 = myGroundAlt + parseFloat(document.getElementById('hIphone').value);
+        const h2 = targetGroundAlt + parseFloat(document.getElementById('hTarget').value);
+        targetElevation = Math.atan2(h2 - h1, dist) * 180/Math.PI;
+
+        document.getElementById('txt-azimuth').innerText = targetAzimuth.toFixed(1) + "°";
+        document.getElementById('txt-elevation').innerText = targetElevation.toFixed(1) + "°";
+        updateUI();
     }
 
-    function updateCompass() {
+    function updateUI() {
         if (targetAzimuth === null) return;
-        const arrow = document.getElementById("pointing-arrow");
-        const relativeAngle = (targetAzimuth - myHeading + 360) % 360;
-        arrow.style.transform = `rotate(${relativeAngle}deg)`;
-        const diff = Math.abs(((targetAzimuth - myHeading + 180) % 360) - 180);
 
-        if (!audioInitialized) return;
+        // Logica Orizzontale (Azimut)
+        const diffAz = (targetAzimuth - myHeading + 540) % 360 - 180;
+        const svgH = document.getElementById('svg-horiz');
+        const pathH = svgH.querySelector('path');
+        svgH.style.transform = `rotate(${diffAz}deg)`;
+        
+        const isAzOk = Math.abs(diffAz) < 2;
+        pathH.setAttribute('stroke', isAzOk ? '#1aff1a' : '#ff1a1a');
 
-        if (diff < 2) {
-            setAudioMode("continuous");
-            arrow.classList.add("aligned");
-        } else if (diff < 30) {
-            const speed = 50 + (diff * 10);
-            setAudioMode("pulsed", speed);
-            arrow.classList.remove("aligned");
+        // Logica Verticale (Pitch) - Usiamo il pitch del dispositivo
+        const diffEl = targetElevation - myPitch;
+        const svgV = document.getElementById('svg-vert');
+        const pathV = svgV.querySelector('path');
+        // Ruotiamo la freccia: -90 è "su" base. Aggiungiamo la differenza.
+        svgV.style.transform = `rotate(${-90 - diffEl}deg)`;
+        
+        const isElOk = Math.abs(diffEl) < 2;
+        pathV.setAttribute('stroke', isElOk ? '#1aff1a' : '#ff1a1a');
+
+        handleAudio(Math.min(Math.abs(diffAz), Math.abs(diffEl)));
+    }
+
+    function handleAudio(error) {
+        if (!audioRunning) return;
+        clearInterval(beepTimer);
+        if (error < 2) {
+            gain.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.01);
+        } else if (error < 30) {
+            gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
+            beepTimer = setInterval(() => {
+                gain.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.01);
+                setTimeout(() => gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01), 50);
+            }, 50 + error * 20);
         } else {
-            setAudioMode("off");
-            arrow.classList.remove("aligned");
+            gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
         }
     }
 
-    function setAudioMode(mode, interval) {
-        if (audioStatus === mode && mode !== "pulsed") return;
-        if (mode === "pulsed" && audioStatus === "pulsed") clearInterval(pulseInterval);
-        else stopAllAudio();
-        audioStatus = mode;
-        if (mode === "continuous") gainNode.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.02);
-        else if (mode === "pulsed") pulseInterval = setInterval(() => playShortBeep(), interval);
-    }
+    function initSystem() {
+        document.getElementById('gps-modal').style.display='none';
+        // Audio
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        osc = audioCtx.createOscillator();
+        gain = audioCtx.createGain();
+        osc.frequency.value = 880;
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        audioRunning = true;
 
-    function stopAllAudio() {
-        clearInterval(pulseInterval);
-        if (gainNode) gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
-    }
-
-    function playShortBeep() {
-        if (!gainNode) return;
-        gainNode.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.01);
-        setTimeout(() => { if (audioStatus === "pulsed") gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01); }, 50);
-    }
-
-    function initAudioAndSensors() {
-        if (!audioInitialized) {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            oscillator = audioCtx.createOscillator();
-            gainNode = audioCtx.createGain();
-            oscillator.type = "sine";
-            oscillator.frequency.value = 880;
-            gainNode.gain.value = 0;
-            oscillator.connect(gainNode);
-            gainNode.connect(audioCtx.destination);
-            oscillator.start();
-            audioInitialized = true;
-        }
-
+        // Sensori iPhone
         if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-            DeviceOrientationEvent.requestPermission().then(state => {
-                if (state === 'granted') {
-                    window.addEventListener('deviceorientation', (e) => {
-                        if (e.webkitCompassHeading) {
-                            myHeading = e.webkitCompassHeading;
-                            updateCompass();
-                        }
-                    });
-                    document.getElementById("audioBtn").innerText = "SISTEMA PRONTO";
-                    document.getElementById("audioBtn").style.background = "#34c759";
-                }
+            DeviceOrientationEvent.requestPermission().then(s => {
+                if(s==='granted') window.addEventListener('deviceorientation', e => {
+                    myHeading = e.webkitCompassHeading || 0;
+                    // Calcolo pitch approssimativo per inclinazione verticale
+                    myPitch = e.beta - 90; 
+                    updateUI();
+                });
             });
         }
     }
+
+    window.onload = initMap;
 </script>
 </body>
 </html>
