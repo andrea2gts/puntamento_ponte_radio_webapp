@@ -4,140 +4,121 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <title>Puntatore Radio FREE</title>
-    
+    <title>Radio Link Alignment PRO</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
     <style>
-        :root { --primary: #34c759; --bg: #f2f2f7; }
+        :root { --primary: #007aff; --success: #34c759; --bg: #f2f2f7; }
         body, html { margin: 0; padding: 0; height: 100%; font-family: -apple-system, sans-serif; background: var(--bg); overflow: hidden; }
         
-        /* Layout */
-        #map { height: 50vh; width: 100%; border-bottom: 2px solid #ccc; }
-        #controls { height: 50vh; width: 100%; overflow-y: auto; padding: 15px; box-sizing: border-box; }
+        .instructions { background: #333; color: white; padding: 8px; text-align: center; font-size: 12px; font-weight: 500; }
+        #map { height: 40vh; width: 100%; border-bottom: 1px solid #ccc; }
+        #controls { height: calc(60vh - 35px); width: 100%; overflow-y: auto; padding: 8px; box-sizing: border-box; }
 
-        .card { background: white; padding: 15px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-        h3 { margin: 0 0 10px 0; font-size: 13px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
+        .card { background: white; padding: 10px; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
         
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        label { display: block; font-size: 11px; margin-bottom: 4px; color: #333; font-weight: bold;}
-        input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; background: #fafafa; }
-        
-        .result-box { text-align: center; padding: 12px; background: #f0fdf4; border: 1px solid #dcfce7; border-radius: 10px; }
-        .val { display: block; font-size: 26px; font-weight: 800; color: var(--primary); }
-        .unit { font-size: 11px; color: #666; font-weight: 600; }
+        .result-box { text-align: center; padding: 4px; background: #f8f9fa; border-radius: 6px; border: 1px solid #eee; }
+        .val { display: block; font-size: 18px; font-weight: 800; color: var(--primary); line-height: 1.2; }
+        .unit { font-size: 9px; color: #666; text-transform: uppercase; }
 
-        button { background: var(--primary); color: white; border: none; padding: 14px; border-radius: 10px; width: 100%; font-size: 16px; font-weight: 600; margin-top: 10px; transition: opacity 0.2s; }
-        button:active { opacity: 0.7; }
-        
-        /* Popup GPS */
-        #gps-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: none; z-index: 9999; justify-content: center; align-items: center; text-align: center; color: white; padding: 30px; box-sizing: border-box; }
+        .compass-container { text-align: center; margin: 5px 0; position: relative; height: 90px; }
+        #pointing-arrow { font-size: 70px; display: inline-block; transition: transform 0.1s ease-out; color: #ccc; line-height: 1; }
+        #pointing-arrow.aligned { color: var(--success); filter: drop-shadow(0 0 10px var(--success)); }
+
+        input { width: 100%; padding: 6px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; background: #fafafa; box-sizing: border-box; }
+        label { font-size: 10px; font-weight: bold; margin-bottom: 2px; display: block; }
+
+        button { background: var(--primary); color: white; border: none; padding: 10px; border-radius: 8px; width: 100%; font-size: 14px; font-weight: 600; }
+        .layer-toggle { position: absolute; top: 45px; right: 8px; z-index: 1000; background: white; padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.2); font-size: 10px; font-weight: bold; }
     </style>
 </head>
 <body>
 
-<div id="gps-modal">
-    <div>
-        <h1 style="font-size: 50px;">📍</h1>
-        <h2>GPS Disattivato</h2>
-        <p>Questa app richiede la tua posizione per calcolare il puntamento. Attiva il GPS nelle impostazioni di Safari e riprova.</p>
-        <button onclick="location.reload()">Ho attivato il GPS, ricarica</button>
-    </div>
-</div>
+<div class="instructions">Indicare sulla mappa il target ed inserire l'altezza dal suolo</div>
 
+<button class="layer-toggle" onclick="toggleMap()">SATELLITE / MAPPA</button>
 <div id="map"></div>
 
 <div id="controls">
     <div class="card">
-        <h3>Altezze dal Suolo (metri)</h3>
-        <div class="grid">
-            <div>
-                <label>iPhone (h1)</label>
-                <input type="number" id="hIphone" value="1.5" step="0.1" oninput="calculate()">
-            </div>
-            <div>
-                <label>Target Ponte (h2)</label>
-                <input type="number" id="hTarget" value="10.0" step="0.1" oninput="calculate()">
-            </div>
-        </div>
-    </div>
-
-    <div class="card">
         <div class="grid">
             <div class="result-box">
-                <span class="unit">AZIMUT</span>
+                <span class="unit">AZIMUT Target</span>
                 <span class="val" id="resAzimuth">-</span>
-                <span class="unit">GRADI NORD</span>
             </div>
             <div class="result-box">
                 <span class="unit">ELEVAZIONE</span>
                 <span class="val" id="resElevation">-</span>
-                <span class="unit">GRADI ALZO</span>
             </div>
         </div>
-        <p style="text-align: center; font-size: 13px; color: #888; margin: 15px 0 5px;">
-            Direzione iPhone: <span id="curHeading" style="color:var(--primary); font-weight:bold;">-</span>°
-        </p>
-        <button onclick="requestSensors()">Attiva Bussola iPhone</button>
+    </div>
+
+    <div class="compass-container">
+        <div id="pointing-arrow">⬆</div>
+        <div style="font-size: 10px; color: #888;">Punta l'iPhone verso il target</div>
+    </div>
+
+    <div class="card">
+        <div class="grid">
+            <div>
+                <label>h1 iPhone (dal suolo)</label>
+                <input type="number" id="hIphone" value="1.5" step="0.1" oninput="calculate()">
+            </div>
+            <div>
+                <label>h2 Target (dal suolo)</label>
+                <input type="number" id="hTarget" value="10.0" step="0.1" oninput="calculate()">
+            </div>
+        </div>
+        <div style="margin-top: 8px;">
+            <button id="audioBtn" onclick="initAudioAndSensors()">ATTIVA AUDIO E BUSSOLA</button>
+        </div>
     </div>
 </div>
 
 <script>
     let map, myMarker, targetMarker;
-    let myCoords = null, targetCoords = null;
+    let myCoords = null, targetCoords = null, myHeading = 0;
     let myGroundAlt = 0, targetGroundAlt = 0;
+    let targetAzimuth = null;
+    let osmLayer, satLayer, isSat = false;
 
-    // Inizializzazione
-    window.onload = function() {
-        if (!navigator.geolocation) {
-            showGpsError();
-        } else {
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    myCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                    initFreeMap();
-                },
-                () => showGpsError(),
-                { enableHighAccuracy: true }
-            );
-        }
-    };
-
-    function showGpsError() {
-        document.getElementById('gps-modal').style.display = 'flex';
-    }
+    let audioCtx, oscillator, gainNode;
+    let audioInitialized = false;
+    let audioStatus = "off"; 
+    let pulseInterval;
 
     function initFreeMap() {
-        // Crea la mappa con OpenStreetMap
-        map = L.map('map').setView([myCoords.lat, myCoords.lng], 16);
-        
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap'
-        }).addTo(map);
+        osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+        satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{y}/{z}/{x}'); 
 
-        // Marker posizione attuale (Cerchio blu)
-        myMarker = L.circleMarker([myCoords.lat, myCoords.lng], {
-            color: 'white', fillColor: '#007aff', fillOpacity: 1, radius: 8, weight: 3
-        }).addTo(map).bindPopup("Tu sei qui").openPopup();
+        map = L.map('map', { layers: [osmLayer], zoomControl: false }).setView([myCoords.lat, myCoords.lng], 17);
 
-        // Click sulla mappa per il target
+        myMarker = L.circleMarker([myCoords.lat, myCoords.lng], { color: 'white', fillColor: '#007aff', fillOpacity: 1, radius: 6 }).addTo(map);
+
         map.on('click', function(e) {
             targetCoords = e.latlng;
             if (targetMarker) map.removeLayer(targetMarker);
             targetMarker = L.marker(targetCoords).addTo(map);
-            
-            // Recupera altitudini dal suolo in modo asincrono
             fetchElevations();
         });
     }
 
+    function toggleMap() {
+        if (isSat) { map.removeLayer(satLayer); map.addLayer(osmLayer); }
+        else { map.removeLayer(osmLayer); map.addLayer(satLayer); }
+        isSat = !isSat;
+    }
+
+    navigator.geolocation.watchPosition((pos) => {
+        myCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (!map) initFreeMap();
+        if (myMarker) myMarker.setLatLng([myCoords.lat, myCoords.lng]);
+    }, null, { enableHighAccuracy: true });
+
     async function fetchElevations() {
         if (!myCoords || !targetCoords) return;
-
-        // Usiamo l'API gratuita Open-Elevation
         const url = `https://api.open-elevation.com/api/v1/lookup?locations=${myCoords.lat},${myCoords.lng}|${targetCoords.lat},${targetCoords.lng}`;
-        
         try {
             const response = await fetch(url);
             const data = await response.json();
@@ -147,15 +128,14 @@
                 calculate();
             }
         } catch (e) {
-            console.log("Errore quota, procedo con altezze relative", e);
-            calculate(); // Calcola comunque senza quote terreno se l'API fallisce
+            console.error("Errore recupero quote terreno", e);
+            calculate();
         }
     }
 
     function calculate() {
         if (!myCoords || !targetCoords) return;
 
-        const R = 6371000;
         const lat1 = myCoords.lat * Math.PI / 180;
         const lon1 = myCoords.lng * Math.PI / 180;
         const lat2 = targetCoords.lat * Math.PI / 180;
@@ -165,36 +145,92 @@
         const dLon = lon2 - lon1;
         const y = Math.sin(dLon) * Math.cos(lat2);
         const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-        let az = Math.atan2(y, x) * 180 / Math.PI;
-        az = (az + 360) % 360;
-        document.getElementById("resAzimuth").innerText = az.toFixed(1);
+        targetAzimuth = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+        document.getElementById("resAzimuth").innerText = targetAzimuth.toFixed(1) + "°";
 
-        // Distanza
-        const a = Math.sin((lat2-lat1)/2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon/2) ** 2;
-        const d = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-
-        // Elevazione (Quota Terreno + Altezza Palo)
-        const h1_total = myGroundAlt + parseFloat(document.getElementById("hIphone").value);
-        const h2_total = targetGroundAlt + parseFloat(document.getElementById("hTarget").value);
+        // Elevazione: (Quota Terreno B + Altezza Palo B) - (Quota Terreno A + Altezza Palo A)
+        const d = map.distance([myCoords.lat, myCoords.lng], [targetCoords.lat, targetCoords.lng]);
+        const h1_user = parseFloat(document.getElementById("hIphone").value) || 0;
+        const h2_user = parseFloat(document.getElementById("hTarget").value) || 0;
         
-        const el = Math.atan2(h2_total - h1_total, d) * 180 / Math.PI;
-        document.getElementById("resElevation").innerText = el.toFixed(1);
+        const totalAltA = myGroundAlt + h1_user;
+        const totalAltB = targetGroundAlt + h2_user;
+        
+        const el = Math.atan2(totalAltB - totalAltA, d) * 180 / Math.PI;
+        document.getElementById("resElevation").innerText = el.toFixed(1) + "°";
+        
+        updateCompass();
     }
 
-    function requestSensors() {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-            DeviceOrientationEvent.requestPermission()
-                .then(state => {
-                    if (state === 'granted') {
-                        window.addEventListener('deviceorientation', (e) => {
-                            if (e.webkitCompassHeading) {
-                                document.getElementById("curHeading").innerText = Math.round(e.webkitCompassHeading);
-                            }
-                        });
-                    }
-                });
+    function updateCompass() {
+        if (targetAzimuth === null) return;
+        const arrow = document.getElementById("pointing-arrow");
+        const relativeAngle = (targetAzimuth - myHeading + 360) % 360;
+        arrow.style.transform = `rotate(${relativeAngle}deg)`;
+        const diff = Math.abs(((targetAzimuth - myHeading + 180) % 360) - 180);
+
+        if (!audioInitialized) return;
+
+        if (diff < 2) {
+            setAudioMode("continuous");
+            arrow.classList.add("aligned");
+        } else if (diff < 30) {
+            const speed = 50 + (diff * 10);
+            setAudioMode("pulsed", speed);
+            arrow.classList.remove("aligned");
         } else {
-            alert("Servizi di localizzazione non attivi o browser non compatibile.");
+            setAudioMode("off");
+            arrow.classList.remove("aligned");
+        }
+    }
+
+    function setAudioMode(mode, interval) {
+        if (audioStatus === mode && mode !== "pulsed") return;
+        if (mode === "pulsed" && audioStatus === "pulsed") clearInterval(pulseInterval);
+        else stopAllAudio();
+        audioStatus = mode;
+        if (mode === "continuous") gainNode.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.02);
+        else if (mode === "pulsed") pulseInterval = setInterval(() => playShortBeep(), interval);
+    }
+
+    function stopAllAudio() {
+        clearInterval(pulseInterval);
+        if (gainNode) gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
+    }
+
+    function playShortBeep() {
+        if (!gainNode) return;
+        gainNode.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.01);
+        setTimeout(() => { if (audioStatus === "pulsed") gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01); }, 50);
+    }
+
+    function initAudioAndSensors() {
+        if (!audioInitialized) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            oscillator = audioCtx.createOscillator();
+            gainNode = audioCtx.createGain();
+            oscillator.type = "sine";
+            oscillator.frequency.value = 880;
+            gainNode.gain.value = 0;
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            oscillator.start();
+            audioInitialized = true;
+        }
+
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission().then(state => {
+                if (state === 'granted') {
+                    window.addEventListener('deviceorientation', (e) => {
+                        if (e.webkitCompassHeading) {
+                            myHeading = e.webkitCompassHeading;
+                            updateCompass();
+                        }
+                    });
+                    document.getElementById("audioBtn").innerText = "SISTEMA PRONTO";
+                    document.getElementById("audioBtn").style.background = "#34c759";
+                }
+            });
         }
     }
 </script>
