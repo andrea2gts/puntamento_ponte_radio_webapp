@@ -5,356 +5,1285 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Radio Alignment PRO</title>
-    
+    <title>Radio Alignment PRO v3.0</title>
+
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <style>
-        :root { 
-            --color-error: #ff1a1a; 
-            --color-ok: #1aff1a; 
-            --bg-color: #111; 
-            --panel-bg: #1c1c1e;
+        :root {
+            --color-error: #ff2d2d;
+            --color-ok: #22ff44;
+            --color-warn: #ffbe0b;
+            --color-accent: #0a84ff;
+            --bg-color: #0b0b0d;
+            --panel-bg: #18181c;
+            --border-color: #2c2c32;
+            --text-muted: #9a9aa6;
         }
 
-        /* Reset e blocco margini Safari */
-        body, html { 
-            margin: 0; padding: 0; 
-            width: 100%; height: 100dvh; /* 100dvh previene i problemi con la barra di Safari */
-            font-family: -apple-system, sans-serif; 
-            background: var(--bg-color); color: white; 
-            overflow: hidden; touch-action: none; 
-        }
-        
-        .instructions { 
-            background: #000; color: #fff; padding: 10px; 
-            text-align: center; font-size: 13px; font-weight: 500;
-            z-index: 1000; position: relative; border-bottom: 1px solid #333;
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
         }
 
-        /* Layout diviso */
-        #map { height: 35dvh; width: 100%; z-index: 1; }
-        
-        #ui-container { 
-            height: calc(65dvh - 35px); /* Calcolo esatto dello spazio rimanente */
-            padding: 10px; box-sizing: border-box; 
-            display: flex; flex-direction: column; justify-content: space-between; 
-            overflow-y: auto;
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+            background: var(--bg-color);
+            color: #ffffff;
+            overflow: hidden;
         }
 
-        /* Container Strumenti */
-        .instruments-row { 
-            display: flex; justify-content: space-between; align-items: center; 
-            margin-bottom: 10px; gap: 10px;
-        }
-        
-        .instrument-box { 
-            flex: 1; background: var(--panel-bg); 
-            border-radius: 16px; padding: 10px; text-align: center;
-            display: flex; flex-direction: column; align-items: center;
-            border: 1px solid #333;
+        #app {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100dvh;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
         }
 
-        .instrument-title { font-size: 11px; color: #888; text-transform: uppercase; margin-bottom: 8px; font-weight: 700; }
-        .val-display { font-size: 16px; font-weight: 800; margin-top: 8px; font-variant-numeric: tabular-nums; }
+        /* Barra superiore istruzioni e telemetria */
+        .top-bar {
+            flex: 0 0 auto;
+            background: #000000;
+            border-bottom: 1px solid var(--border-color);
+            padding: 6px 10px;
+            text-align: center;
+        }
 
-        /* ORIZZONTE ARTIFICIALE (Verticale) */
+        .instructions {
+            font-size: 12px;
+            font-weight: 600;
+            color: #f0f0f5;
+            line-height: 1.25;
+        }
+
+        .telemetry-strip {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 3px;
+            font-size: 11px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+            flex-wrap: wrap;
+        }
+
+        .telemetry-strip strong {
+            color: #ffffff;
+        }
+
+        .warn-badge {
+            color: #000;
+            background: var(--color-warn);
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 10px;
+            display: none;
+        }
+
+        /* Mappa Satellitare */
+        #map-wrapper {
+            position: relative;
+            flex: 1 1 auto;
+            min-height: 150px;
+            width: 100%;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            background: #101418;
+        }
+
+        .map-tools {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .map-btn {
+            background: rgba(20, 20, 24, 0.88);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 8px;
+            padding: 6px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .map-btn.active {
+            background: rgba(255, 190, 11, 0.92);
+            color: #000000;
+            border-color: var(--color-warn);
+        }
+
+        /* Pannello inferiore strumenti e controlli */
+        #ui-container {
+            flex: 0 0 auto;
+            padding: 8px 10px 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            background: var(--bg-color);
+        }
+
+        .instruments-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .instrument-box {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 7px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .instrument-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px;
+            margin-bottom: 5px;
+        }
+
+        .instrument-title {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .dir-hint {
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--color-error);
+        }
+
+        .val-row {
+            margin-top: 5px;
+            font-size: 12px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: #d8d8e0;
+        }
+
+        .val-target {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--color-error);
+        }
+
+        /* ORIZZONTE ARTIFICIALE (riferimento indicatore orizzontale.jpg) */
         .horizon-display {
-            width: 120px; height: 120px; border-radius: 15px;
-            overflow: hidden; position: relative;
-            border: 2px solid #444; background: #7a5229; /* Marrone base */
+            width: 118px;
+            height: 118px;
+            border-radius: 18px;
+            overflow: hidden;
+            position: relative;
+            border: 2px solid #3a3a42;
+            background: #8b5a2b;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
         }
+
         #horizon-pitch {
-            position: absolute; width: 100%; height: 400%; top: -150%;
-            transition: transform 0.1s linear;
-        }
-        .sky { height: 50%; background: #2b78d9; border-bottom: 2px solid white; } /* Cielo Blu */
-        .ground { height: 50%; background: #7a5229; } /* Terra Marrone */
-        
-        /* Linee di pitch sull'orizzonte */
-        .pitch-lines { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        .pline { border-top: 2px solid white; margin: 18px 0; }
-        .pline.long { width: 60px; } .pline.short { width: 30px; }
-
-        /* Mirino Centrale Orizzonte */
-        #horizon-reticle {
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            width: 80px; height: 20px; transition: stroke 0.2s;
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 400%;
+            top: -150%;
+            will-change: transform;
         }
 
-        /* BUSSOLA (Orizzontale) */
+        .sky {
+            height: 50%;
+            background: linear-gradient(180deg, #0c52a8 0%, #2484e6 100%);
+            border-bottom: 2px solid #ffffff;
+        }
+
+        .ground {
+            height: 50%;
+            background: linear-gradient(180deg, #916226 0%, #5e3b14 100%);
+        }
+
+        .pitch-ladder-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .horizon-overlay-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* BUSSOLA (riferimento bussola.jpg con iPhone stilizzato) */
         .compass-display {
-            width: 120px; height: 120px; position: relative;
+            width: 118px;
+            height: 118px;
+            position: relative;
+            border-radius: 50%;
+            background: #09090b;
+            border: 2px solid #3a3a42;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.7);
         }
+
+        .compass-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
         #compass-rose {
-            width: 100%; height: 100%; transition: transform 0.1s linear;
-        }
-        /* iPhone stilizzato al centro della bussola */
-        #compass-iphone {
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            width: 100%; height: 100%; transition: stroke 0.2s;
+            will-change: transform;
         }
 
-        /* Input Dati */
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-        .input-group { background: var(--panel-bg); padding: 8px 12px; border-radius: 12px; border: 1px solid #333; }
-        label { font-size: 10px; color: #aaa; margin-bottom: 4px; display: block; font-weight: 600;}
-        input { width: 100%; border: none; background: transparent; color: white; font-size: 18px; font-weight: bold; outline: none; }
-        
-        button { background: #0a84ff; color: white; border: none; padding: 14px; border-radius: 12px; width: 100%; font-size: 16px; font-weight: 700; margin-bottom: 20px; }
+        /* Input Altezze e Declinazione */
+        .inputs-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 0.9fr;
+            gap: 6px;
+        }
 
-        #modal { position: fixed; top:0; left:0; width:100%; height:100dvh; background:rgba(0,0,0,0.95); display:none; z-index:9999; justify-content:center; align-items:center; text-align:center; padding:20px; box-sizing:border-box; }
+        .input-group {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 5px 8px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 9px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+
+        .input-group input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 700;
+            outline: none;
+            padding: 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sub-info {
+            font-size: 9px;
+            color: #7c7c88;
+            margin-top: 1px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Pulsanti Azione */
+        .actions-row {
+            display: grid;
+            grid-template-columns: 1.45fr 1fr;
+            gap: 6px;
+        }
+
+        .action-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 11px 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #ffffff;
+            background: var(--color-accent);
+            cursor: pointer;
+        }
+
+        .action-btn.secondary {
+            background: #26262d;
+            border: 1px solid #3c3c46;
+            font-size: 12px;
+        }
+
+        .action-btn.active-ok {
+            background: #1b8a36;
+        }
+
+        .action-btn.muted {
+            background: #8a2c2c;
+        }
+
+        /* Modali */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.88);
+            z-index: 9999;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 18px;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 360px;
+            background: #1c1c21;
+            border: 1px solid #383842;
+            border-radius: 16px;
+            padding: 18px;
+            text-align: center;
+        }
+
+        .modal-card h3 {
+            margin: 0 0 8px 0;
+            font-size: 17px;
+        }
+
+        .modal-card p {
+            margin: 0 0 14px 0;
+            font-size: 13px;
+            color: #b8b8c4;
+            line-height: 1.4;
+        }
+
+        .modal-input {
+            width: 100%;
+            padding: 11px;
+            border-radius: 10px;
+            border: 1px solid #444452;
+            background: #101014;
+            color: #ffffff;
+            font-size: 15px;
+            margin-bottom: 12px;
+            outline: none;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .modal-actions button {
+            flex: 1;
+        }
+
+        #los-svg-box {
+            width: 100%;
+            background: #0e1116;
+            border: 1px solid #2e3440;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            overflow: hidden;
+        }
+
+        .los-status {
+            font-size: 13px;
+            font-weight: 800;
+            margin-bottom: 10px;
+            padding: 6px;
+            border-radius: 8px;
+        }
     </style>
 </head>
 <body>
 
-<div id="modal">
-    <div>
-        <h2 style="margin-bottom:10px;">Attivazione Sensori</h2>
-        <p style="font-size:14px; color:#aaa; margin-bottom: 25px;">iOS richiede la tua autorizzazione esplicita per usare la bussola e l'inclinometro.</p>
-        <button onclick="initSystem()">SBLOCCA SENSORI E AUDIO</button>
+<div id="app">
+    <div class="top-bar">
+        <div class="instructions">Indicare sulla mappa il target ed inserire l'altezza dal suolo</div>
+        <div class="telemetry-strip">
+            <span>Dist: <strong id="txt-dist">--</strong></span>
+            <span>Fresnel 5.5G: <strong id="txt-fresnel">--</strong></span>
+            <span id="mag-warn" class="warn-badge">⚠ INTERFERENZA BUSSOLA</span>
+        </div>
+    </div>
+
+    <div id="map-wrapper">
+        <div id="map"></div>
+        <div class="map-tools">
+            <button id="btn-lock" class="map-btn" onclick="toggleTargetLock()">🔓 Target</button>
+            <button class="map-btn" onclick="openCoordsModal()">📍 Coord.</button>
+            <button class="map-btn" onclick="openLosModal()">⛰️ LOS</button>
+            <button class="map-btn" onclick="recenterGps()">🎯 GPS</button>
+        </div>
+    </div>
+
+    <div id="ui-container">
+        <div class="instruments-row">
+            <!-- STRUMENTO SINISTRO: ORIZZONTE ARTIFICIALE (ELEVAZIONE) -->
+            <div class="instrument-box">
+                <div class="instrument-header">
+                    <span class="instrument-title">Verticale</span>
+                    <span id="hint-el" class="dir-hint">--</span>
+                </div>
+                <div class="horizon-display">
+                    <div id="horizon-pitch">
+                        <div class="sky"></div>
+                        <div class="ground"></div>
+                        <!-- Scala pitch centrata sul 50% (altezza 472px -> 2.4px/grado) -->
+                        <svg class="pitch-ladder-svg" viewBox="0 0 118 472" preserveAspectRatio="none">
+                            <!-- +20° (236 - 48 = 188) -->
+                            <line x1="34" y1="188" x2="84" y2="188" stroke="#fff" stroke-width="1.5"/>
+                            <text x="20" y="191" fill="#fff" font-size="8" font-weight="bold" text-anchor="middle">20</text>
+                            <text x="98" y="191" fill="#fff" font-size="8" font-weight="bold" text-anchor="middle">20</text>
+                            <!-- +15° (200) -->
+                            <line x1="48" y1="200" x2="70" y2="200" stroke="#fff" stroke-width="1.2"/>
+                            <!-- +10° (236 - 24 = 212) -->
+                            <line x1="34" y1="212" x2="84" y2="212" stroke="#fff" stroke-width="1.6"/>
+                            <text x="20" y="215" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">10</text>
+                            <text x="98" y="215" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">10</text>
+                            <!-- +5° (224) -->
+                            <line x1="48" y1="224" x2="70" y2="224" stroke="#fff" stroke-width="1.2"/>
+                            <!-- -5° (248) -->
+                            <line x1="48" y1="248" x2="70" y2="248" stroke="#fff" stroke-width="1.2"/>
+                            <!-- -10° (236 + 24 = 260) -->
+                            <line x1="34" y1="260" x2="84" y2="260" stroke="#fff" stroke-width="1.6"/>
+                            <text x="20" y="263" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">10</text>
+                            <text x="98" y="263" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">10</text>
+                            <!-- -15° (272) -->
+                            <line x1="48" y1="272" x2="70" y2="272" stroke="#fff" stroke-width="1.2"/>
+                            <!-- -20° (284) -->
+                            <line x1="34" y1="284" x2="84" y2="284" stroke="#fff" stroke-width="1.5"/>
+                            <text x="20" y="287" fill="#fff" font-size="8" font-weight="bold" text-anchor="middle">20</text>
+                            <text x="98" y="287" fill="#fff" font-size="8" font-weight="bold" text-anchor="middle">20</text>
+                        </svg>
+                    </div>
+                    <!-- Tacche superiori fisse + Mirino centrale Rosso/Verde -->
+                    <svg class="horizon-overlay-svg" viewBox="0 0 118 118">
+                        <!-- Triangolo indice superiore e tacche banco -->
+                        <polygon points="59,4 54,11 64,11" fill="#ffffff"/>
+                        <line x1="35" y1="7" x2="38" y2="13" stroke="#fff" stroke-width="1.4"/>
+                        <line x1="83" y1="7" x2="80" y2="13" stroke="#fff" stroke-width="1.4"/>
+                        <line x1="17" y1="22" x2="23" y2="26" stroke="#fff" stroke-width="1.4"/>
+                        <line x1="101" y1="22" x2="95" y2="26" stroke="#fff" stroke-width="1.4"/>
+
+                        <!-- Reticolo centrale stile orizzonte artificiale -->
+                        <g id="horizon-reticle" stroke="#ff2d2d" fill="#ff2d2d">
+                            <path d="M 14 59 L 44 59 L 44 66" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"/>
+                            <path d="M 104 59 L 74 59 L 74 66" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"/>
+                            <rect x="55.5" y="55.5" width="7" height="7" stroke="none"/>
+                        </g>
+                    </svg>
+                </div>
+                <div class="val-row">
+                    <span id="txt-elevation" class="val-target">--°</span>
+                    <span style="color:#777;"> / </span>
+                    <span id="txt-pitch-curr">--°</span>
+                </div>
+            </div>
+
+            <!-- STRUMENTO DESTRO: BUSSOLA (AZIMUT CON IPHONE STILIZZATO) -->
+            <div class="instrument-box">
+                <div class="instrument-header">
+                    <span class="instrument-title">Orizzontale</span>
+                    <span id="hint-az" class="dir-hint">--</span>
+                </div>
+                <div class="compass-display">
+                    <!-- Triangoli indice esterni fissi (stile bussola.jpg) -->
+                    <svg id="compass-static-ring" class="compass-layer" viewBox="0 0 120 120"></svg>
+
+                    <!-- Rosa dei venti rotante -->
+                    <svg id="compass-rose" class="compass-layer" viewBox="0 0 120 120">
+                        <g id="compass-ticks"></g>
+                        <!-- Punti cardinali e numeri in decine di gradi -->
+                        <text x="60" y="31" fill="#ff2d2d" font-size="11" font-weight="900" text-anchor="middle">N</text>
+                        <text x="60" y="31" fill="#fff" font-size="8.5" font-weight="700" text-anchor="middle" transform="rotate(30 60 60)">3</text>
+                        <text x="60" y="31" fill="#fff" font-size="8.5" font-weight="700" text-anchor="middle" transform="rotate(60 60 60)">6</text>
+                        <text x="60" y="31" fill="#fff" font-size="10.5" font-weight="900" text-anchor="middle" transform="rotate(90 60 60)">E</text>
+                        <text x="60" y="31" fill="#fff" font-size="8" font-weight="700" text-anchor="middle" transform="rotate(120 60 60)">12</text>
+                        <text x="60" y="31" fill="#fff" font-size="8" font-weight="700" text-anchor="middle" transform="rotate(150 60 60)">15</text>
+                        <text x="60" y="31" fill="#fff" font-size="10.5" font-weight="900" text-anchor="middle" transform="rotate(180 60 60)">S</text>
+                        <text x="60" y="31" fill="#fff" font-size="8" font-weight="700" text-anchor="middle" transform="rotate(210 60 60)">21</text>
+                        <text x="60" y="31" fill="#fff" font-size="8" font-weight="700" text-anchor="middle" transform="rotate(240 60 60)">24</text>
+                        <text x="60" y="31" fill="#fff" font-size="10.5" font-weight="900" text-anchor="middle" transform="rotate(270 60 60)">W</text>
+                        <text x="60" y="31" fill="#fff" font-size="8" font-weight="700" text-anchor="middle" transform="rotate(300 60 60)">30</text>
+                        <text x="60" y="31" fill="#fff" font-size="8" font-weight="700" text-anchor="middle" transform="rotate(330 60 60)">33</text>
+
+                        <!-- Marker del target sulla ghiera -->
+                        <g id="target-bug-group" style="display:none;">
+                            <polygon id="target-bug" points="60,12 55,4 65,4" fill="#ff2d2d" stroke="#000" stroke-width="0.8"/>
+                        </g>
+                    </svg>
+
+                    <!-- iPhone stilizzato centrale (sostituisce l'aereo) -->
+                    <svg class="compass-layer" viewBox="0 0 120 120">
+                        <g id="compass-iphone" stroke="#ff2d2d" fill="none">
+                            <!-- Punta superiore direzionale -->
+                            <polygon id="iphone-tip" points="60,34 56,41 64,41" fill="#ff2d2d" stroke="none"/>
+                            <!-- Corpo iPhone -->
+                            <rect x="48" y="42" width="24" height="42" rx="4.5" stroke-width="2.4" fill="rgba(9,9,11,0.85)"/>
+                            <!-- Dynamic Island -->
+                            <rect x="55.5" y="45.5" width="9" height="2.4" rx="1.2" fill="#ff2d2d" stroke="none" id="iphone-island"/>
+                            <!-- Barra Home inferiore -->
+                            <line x1="55" y1="80" x2="65" y2="80" stroke-width="1.6" stroke-linecap="round"/>
+                        </g>
+                    </svg>
+                </div>
+                <div class="val-row">
+                    <span id="txt-azimuth" class="val-target">--°</span>
+                    <span style="color:#777;"> / </span>
+                    <span id="txt-heading-curr">--°</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Campi Altezze e Declinazione -->
+        <div class="inputs-grid">
+            <div class="input-group">
+                <label for="hIphone">h1 Palo (m)</label>
+                <input type="number" id="hIphone" value="1.5" step="0.1" inputmode="decimal" oninput="calculate()">
+                <div id="alt-self-info" class="sub-info">Suolo: -- m</div>
+            </div>
+            <div class="input-group">
+                <label for="hTarget">h2 Target (m)</label>
+                <input type="number" id="hTarget" value="10.0" step="0.1" inputmode="decimal" oninput="calculate()">
+                <div id="alt-target-info" class="sub-info">Suolo: -- m</div>
+            </div>
+            <div class="input-group">
+                <label for="magDecl">Decl. (°)</label>
+                <input type="number" id="magDecl" value="4.0" step="0.1" inputmode="decimal" oninput="updateUI()">
+                <div class="sub-info">IT ≈ +4.0° E</div>
+            </div>
+        </div>
+
+        <!-- Pulsanti Principali -->
+        <div class="actions-row">
+            <button id="btn-sensors" class="action-btn" onclick="handleMainButton()">AVVIA SENSORI E AUDIO</button>
+            <button id="btn-mode" class="action-btn secondary" onclick="toggleHoldMode()">📱 Verticale</button>
+        </div>
     </div>
 </div>
 
-<div class="instructions">Indica il target sulla mappa e imposta le altezze</div>
-<div id="map"></div>
-
-<div id="ui-container">
-    
-    <div class="instruments-row">
-        <div class="instrument-box">
-            <div class="instrument-title">Elevazione (Alzo)</div>
-            <div class="horizon-display">
-                <div id="horizon-pitch">
-                    <div class="sky"></div>
-                    <div class="ground"></div>
-                    <div class="pitch-lines">
-                        <div class="pline long"></div><div class="pline short"></div>
-                        <div class="pline long"></div><div class="pline short"></div>
-                        <div style="height: 40px;"></div> <div class="pline short"></div><div class="pline long"></div>
-                        <div class="pline short"></div><div class="pline long"></div>
-                    </div>
-                </div>
-                <svg id="horizon-reticle" viewBox="0 0 100 30" stroke="var(--color-error)">
-                    <path d="M 10 15 L 40 15 L 40 25" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"/>
-                    <rect x="47" y="12" width="6" height="6" fill="currentColor" stroke="none" />
-                    <path d="M 90 15 L 60 15 L 60 25" fill="none" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"/>
-                </svg>
-            </div>
-            <span id="txt-elevation" class="val-display" style="color: var(--color-error)">-°</span>
-        </div>
-
-        <div class="instrument-box">
-            <div class="instrument-title">Azimut (Nord)</div>
-            <div class="compass-display">
-                <svg id="compass-rose" viewBox="0 0 100 100">
-                    <circle cx="50" cy="50" r="45" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="2 4"/>
-                    <circle cx="50" cy="50" r="45" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 17.8"/>
-                    <text x="50" y="16" fill="white" font-size="12" font-weight="bold" text-anchor="middle" font-family="sans-serif">N</text>
-                    <text x="84" y="54" fill="white" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">E</text>
-                    <text x="50" y="92" fill="white" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">S</text>
-                    <text x="16" y="54" fill="white" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif">W</text>
-                    <polygon id="target-bug" points="45,2 55,2 50,8" fill="var(--color-error)"/>
-                </svg>
-                <svg id="compass-iphone" viewBox="0 0 100 100" stroke="var(--color-error)">
-                    <rect x="35" y="25" width="30" height="50" rx="4" fill="none" stroke-width="3"/>
-                    <path d="M 50 25 L 50 15 M 45 20 L 50 15 L 55 20" fill="none" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-            </div>
-            <span id="txt-azimuth" class="val-display" style="color: var(--color-error)">-°</span>
+<!-- MODALE GPS DISATTIVATO -->
+<div id="gps-modal" class="modal-backdrop">
+    <div class="modal-card">
+        <h3>📍 GPS Necessario</h3>
+        <p id="gps-modal-msg">La geolocalizzazione non è attiva o il permesso è stato negato. Attiva il GPS in Impostazioni → Privacy → Localizzazione → Safari e riprova.</p>
+        <div class="modal-actions">
+            <button class="action-btn secondary" onclick="closeModal('gps-modal')">Chiudi</button>
+            <button class="action-btn" onclick="location.reload()">Riprova</button>
         </div>
     </div>
+</div>
 
-    <div class="grid">
-        <div class="input-group">
-            <label>Altezza tuo Palo (m)</label>
-            <input type="number" id="hIphone" value="1.5" step="0.1" oninput="calculate()">
-        </div>
-        <div class="input-group">
-            <label>Altezza palo Target (m)</label>
-            <input type="number" id="hTarget" value="10.0" step="0.1" oninput="calculate()">
+<!-- MODALE COORDINATE MANUALI -->
+<div id="coords-modal" class="modal-backdrop">
+    <div class="modal-card">
+        <h3>Coordinate Target</h3>
+        <p>Incolla latitudine e longitudine (es. <code>37.5079, 15.0830</code>):</p>
+        <input type="text" id="manual-coords-input" class="modal-input" placeholder="37.50788, 15.08303">
+        <div class="modal-actions">
+            <button class="action-btn secondary" onclick="closeModal('coords-modal')">Annulla</button>
+            <button class="action-btn" onclick="applyManualCoords()">Imposta</button>
         </div>
     </div>
-    
-    <button onclick="document.getElementById('modal').style.display='flex'">AVVIA SISTEMA</button>
+</div>
+
+<!-- MODALE PROFILO ALTIMETRICO / LOS -->
+<div id="los-modal" class="modal-backdrop">
+    <div class="modal-card">
+        <h3>Profilo Altimetrico & LOS</h3>
+        <div id="los-status" class="los-status" style="background:#26262d;">Calcolo in corso...</div>
+        <div id="los-svg-box">
+            <svg id="los-svg" viewBox="0 0 320 150" width="100%" height="150"></svg>
+        </div>
+        <p id="los-details" style="font-size:11px; margin-bottom:10px;">Curvatura RF k=4/3 • 60% 1ª Zona di Fresnel a 5.5 GHz</p>
+        <button class="action-btn" onclick="closeModal('los-modal')">Chiudi</button>
+    </div>
 </div>
 
 <script>
-    let map, myMarker, targetMarker;
-    let myCoords = null, targetCoords = null, myHeading = 0, myPitch = 0;
-    let targetAzimuth = null, targetElevation = null;
+    // --- COSTANTI FISICHE & RF ---
+    const R_EARTH = 6371000;                  // Raggio terrestre medio (m)
+    const R_EFF_RF = R_EARTH * (4 / 3);       // Raggio equivalente RF k = 4/3 (m)
+    const FREQ_GHZ = 5.5;                     // Frequenza di riferimento Fresnel (GHz)
+    const TOLERANCE_DEG = 2.0;                // Tolleranza aggancio (±2°)
+    const PX_PER_DEG = 2.4;                   // Scala verticale orizzonte artificiale
+    const SMOOTH_ALPHA = 0.22;                // Filtro passa-basso EMA sensori
+
+    const COLOR_ERR = '#ff2d2d';
+    const COLOR_OK  = '#22ff44';
+
+    // --- STATO APPLICAZIONE ---
+    let map, myMarker, targetMarker, linkLine;
+    let myCoords = null, targetCoords = null;
     let myGroundAlt = 0, targetGroundAlt = 0;
-    let audioCtx, osc, gain, audioRunning = false, beepTimer;
+    let elevationLoaded = false;
 
-    // Colori globali da CSS
-    const colorError = getComputedStyle(document.documentElement).getPropertyValue('--color-error').trim();
-    const colorOk = getComputedStyle(document.documentElement).getPropertyValue('--color-ok').trim();
+    let targetAzimuth = null, targetElevation = null, linkDistance = 0;
+    let targetLocked = false;
+    let holdMode = 'vertical'; // 'vertical' (beta-90) o 'horizontal' (beta)
 
-    // 1. Inizializzazione Mappa (URL Corretto)
+    // Sensori filtrati
+    let sensorsActive = false;
+    let smoothHeading = null;
+    let smoothPitch = null;
+    let lastDiffAz = 180;
+    let lastDiffEl = 90;
+
+    // Web Audio (loop rAF senza timer instabili)
+    let audioCtx = null, osc = null, gainNode = null;
+    let audioMuted = false;
+    let lastGainVal = 0;
+    let lastBeepTime = 0;
+    let isBeeping = false;
+
+    // --- COSTRUZIONE TACCHE SVG BUSSOLA ---
+    function buildCompassGraphics() {
+        const svgNS = 'http://www.w3.org/2000/svg';
+
+        // 12 triangoli esterni fissi (stile bussola.jpg)
+        const staticRing = document.getElementById('compass-static-ring');
+        for (let deg = 0; deg < 360; deg += 30) {
+            const tri = document.createElementNS(svgNS, 'polygon');
+            tri.setAttribute('points', '60,6 57.5,1 62.5,1');
+            tri.setAttribute('fill', deg === 0 ? '#ffffff' : 'rgba(255,255,255,0.75)');
+            tri.setAttribute('transform', `rotate(${deg} 60 60)`);
+            staticRing.appendChild(tri);
+        }
+
+        // 72 tacche sulla ghiera rotante (ogni 5°)
+        const ticksGroup = document.getElementById('compass-ticks');
+        for (let deg = 0; deg < 360; deg += 5) {
+            const line = document.createElementNS(svgNS, 'line');
+            const isMajor = deg % 30 === 0;
+            const isMid = deg % 15 === 0;
+            const y1 = 12;
+            const y2 = isMajor ? 20 : (isMid ? 18 : 16);
+            line.setAttribute('x1', '60');
+            line.setAttribute('y1', String(y1));
+            line.setAttribute('x2', '60');
+            line.setAttribute('y2', String(y2));
+            line.setAttribute('stroke', deg === 0 ? COLOR_ERR : '#ffffff');
+            line.setAttribute('stroke-width', isMajor ? '1.8' : '1');
+            line.setAttribute('transform', `rotate(${deg} 60 60)`);
+            ticksGroup.appendChild(line);
+        }
+    }
+
+    // --- MAPPA SATELLITARE & GPS ---
     function initMap() {
-        map = L.map('map', { zoomControl: false }).setView([41.9, 12.5], 13);
-        
-        // URL ArcGIS corretto con {z}
+        map = L.map('map', {
+            zoomControl: false,
+            attributionControl: false
+        }).setView([41.9028, 12.4964], 6);
+
         L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            attribution: 'Esri Satellite',
             maxZoom: 19
         }).addTo(map);
 
         map.on('click', (e) => {
-            targetCoords = e.latlng;
-            if (targetMarker) map.removeLayer(targetMarker);
-            targetMarker = L.marker(targetCoords).addTo(map);
-            fetchAltitudes();
+            if (targetLocked) return;
+            setTarget(e.latlng.lat, e.latlng.lng);
         });
 
-        navigator.geolocation.watchPosition(p => {
-            myCoords = { lat: p.coords.latitude, lng: p.coords.longitude };
-            if (!myMarker) {
-                myMarker = L.circleMarker(myCoords, {radius:7, color:'white', fillColor:'#0a84ff', fillOpacity:1, weight: 2}).addTo(map);
-                map.setView(myCoords, 18);
-            } else { 
-                myMarker.setLatLng(myCoords); 
-            }
-            if (targetCoords) calculate(); // Ricalcola se ci muoviamo
-        }, null, {enableHighAccuracy: true});
+        setTimeout(() => map.invalidateSize(), 250);
+        window.addEventListener('resize', () => map.invalidateSize());
+
+        startGeolocation();
     }
 
-    // 2. Chiamata API Altitudine
-    async function fetchAltitudes() {
+    function startGeolocation() {
+        if (!navigator.geolocation) {
+            showGpsError('Geolocalizzazione non supportata da questo browser.');
+            return;
+        }
+
+        navigator.geolocation.watchPosition(
+            (pos) => {
+                const firstFix = (myCoords === null);
+                myCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+
+                if (!myMarker) {
+                    myMarker = L.circleMarker([myCoords.lat, myCoords.lng], {
+                        radius: 7,
+                        color: '#ffffff',
+                        fillColor: '#0a84ff',
+                        fillOpacity: 1,
+                        weight: 2.5
+                    }).addTo(map);
+                    map.setView([myCoords.lat, myCoords.lng], 17);
+                } else {
+                    myMarker.setLatLng([myCoords.lat, myCoords.lng]);
+                }
+
+                if (targetCoords) {
+                    updateLinkLine();
+                    if (firstFix && !elevationLoaded) {
+                        fetchPairElevations();
+                    } else {
+                        calculate();
+                    }
+                }
+            },
+            (err) => {
+                let msg = 'Attiva il GPS nelle impostazioni di iOS e ricarica la pagina.';
+                if (err.code === 1) msg = 'Permesso GPS negato per Safari. Abilitalo in Impostazioni → Privacy → Localizzazione.';
+                showGpsError(msg);
+            },
+            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+        );
+    }
+
+    function showGpsError(msg) {
+        document.getElementById('gps-modal-msg').textContent = msg;
+        document.getElementById('gps-modal').style.display = 'flex';
+    }
+
+    function setTarget(lat, lng) {
+        targetCoords = { lat, lng };
+        elevationLoaded = false;
+
+        if (targetMarker) {
+            targetMarker.setLatLng([lat, lng]);
+        } else {
+            targetMarker = L.marker([lat, lng]).addTo(map);
+        }
+
+        updateLinkLine();
+        calculate();
+        fetchPairElevations();
+    }
+
+    function updateLinkLine() {
         if (!myCoords || !targetCoords) return;
-        const url = `https://api.open-elevation.com/api/v1/lookup?locations=${myCoords.lat},${myCoords.lng}|${targetCoords.lat},${targetCoords.lng}`;
-        try {
-            const res = await fetch(url);
-            const data = await res.json();
-            myGroundAlt = data.results[0].elevation;
-            targetGroundAlt = data.results[1].elevation;
-            calculate();
-        } catch(e) { console.warn("API altitudine fallita, uso quote relative."); calculate(); }
+        const pts = [[myCoords.lat, myCoords.lng], [targetCoords.lat, targetCoords.lng]];
+        if (linkLine) {
+            linkLine.setLatLngs(pts);
+        } else {
+            linkLine = L.polyline(pts, {
+                color: '#22ff44',
+                weight: 2.5,
+                dashArray: '6 6',
+                opacity: 0.9
+            }).addTo(map);
+        }
     }
 
-    // 3. Matematica di Puntamento
+    function recenterGps() {
+        if (myCoords) {
+            map.setView([myCoords.lat, myCoords.lng], Math.max(map.getZoom(), 17));
+        }
+    }
+
+    function toggleTargetLock() {
+        targetLocked = !targetLocked;
+        const btn = document.getElementById('btn-lock');
+        btn.textContent = targetLocked ? '🔒 Bloccato' : '🔓 Target';
+        btn.classList.toggle('active', targetLocked);
+    }
+
+    // --- API QUOTE ALTIMETRICHE (Open-Meteo primaria + Open-Elevation fallback) ---
+    async function fetchElevationArray(points) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5500);
+
+        const lats = points.map(p => p.lat.toFixed(6)).join(',');
+        const lngs = points.map(p => p.lng.toFixed(6)).join(',');
+
+        try {
+            const url = `https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lngs}`;
+            const res = await fetch(url, { signal: controller.signal });
+            clearTimeout(timer);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            if (Array.isArray(data.elevation) && data.elevation.length === points.length) {
+                return data.elevation.map(v => Number(v) || 0);
+            }
+            throw new Error('Risposta Open-Meteo non valida');
+        } catch (errPrimary) {
+            clearTimeout(timer);
+            const fbController = new AbortController();
+            const fbTimer = setTimeout(() => fbController.abort(), 6000);
+            try {
+                const locStr = points.map(p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join('|');
+                const res = await fetch(`https://api.open-elevation.com/api/v1/lookup?locations=${locStr}`, { signal: fbController.signal });
+                clearTimeout(fbTimer);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                if (data.results && data.results.length === points.length) {
+                    return data.results.map(r => Number(r.elevation) || 0);
+                }
+                throw new Error('Risposta Open-Elevation non valida');
+            } catch (errFallback) {
+                clearTimeout(fbTimer);
+                return null;
+            }
+        }
+    }
+
+    async function fetchPairElevations() {
+        if (!myCoords || !targetCoords) return;
+        document.getElementById('alt-self-info').textContent = 'Suolo: ...';
+        document.getElementById('alt-target-info').textContent = 'Suolo: ...';
+
+        const elevs = await fetchElevationArray([myCoords, targetCoords]);
+        if (elevs) {
+            myGroundAlt = elevs[0];
+            targetGroundAlt = elevs[1];
+            elevationLoaded = true;
+            document.getElementById('alt-self-info').textContent = `Suolo: ${Math.round(myGroundAlt)} m`;
+            document.getElementById('alt-target-info').textContent = `Suolo: ${Math.round(targetGroundAlt)} m`;
+        } else {
+            myGroundAlt = 0;
+            targetGroundAlt = 0;
+            document.getElementById('alt-self-info').textContent = 'Suolo: N/D (0 m)';
+            document.getElementById('alt-target-info').textContent = 'Suolo: N/D (0 m)';
+        }
+        calculate();
+    }
+
+    // --- MATEMATICA TOPOGRAFICA E RF ---
+    function haversineDistance(p1, p2) {
+        const toRad = Math.PI / 180;
+        const dLat = (p2.lat - p1.lat) * toRad;
+        const dLon = (p2.lng - p1.lng) * toRad;
+        const a = Math.sin(dLat / 2) ** 2 +
+                  Math.cos(p1.lat * toRad) * Math.cos(p2.lat * toRad) * Math.sin(dLon / 2) ** 2;
+        return 2 * R_EARTH * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
     function calculate() {
         if (!myCoords || !targetCoords) return;
-        
-        const lat1 = myCoords.lat * Math.PI/180, lon1 = myCoords.lng * Math.PI/180;
-        const lat2 = targetCoords.lat * Math.PI/180, lon2 = targetCoords.lng * Math.PI/180;
+
+        const toRad = Math.PI / 180;
+        const lat1 = myCoords.lat * toRad;
+        const lon1 = myCoords.lng * toRad;
+        const lat2 = targetCoords.lat * toRad;
+        const lon2 = targetCoords.lng * toRad;
         const dLon = lon2 - lon1;
-        
+
+        // 1. Azimut geografico (Nord Vero)
         const y = Math.sin(dLon) * Math.cos(lat2);
-        const x = Math.cos(lat1)*Math.sin(lat2) - Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
-        targetAzimuth = (Math.atan2(y, x) * 180/Math.PI + 360) % 360;
+        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+        targetAzimuth = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 
-        const dist = map.distance(myCoords, targetCoords);
-        const h1 = myGroundAlt + parseFloat(document.getElementById('hIphone').value || 0);
-        const h2 = targetGroundAlt + parseFloat(document.getElementById('hTarget').value || 0);
-        targetElevation = Math.atan2(h2 - h1, dist) * 180/Math.PI;
+        // 2. Distanza e 1ª Zona di Fresnel a metà tratta (5.5 GHz)
+        linkDistance = Math.max(1, haversineDistance(myCoords, targetCoords));
+        const distKm = linkDistance / 1000;
+        const fresnelRadius = 8.656 * Math.sqrt(distKm / FREQ_GHZ);
 
-        document.getElementById('txt-azimuth').innerText = targetAzimuth.toFixed(1) + "°";
-        document.getElementById('txt-elevation').innerText = targetElevation.toFixed(1) + "°";
+        document.getElementById('txt-dist').textContent =
+            linkDistance >= 1000 ? `${distKm.toFixed(2)} km` : `${Math.round(linkDistance)} m`;
+        document.getElementById('txt-fresnel').textContent = `${fresnelRadius.toFixed(1)} m`;
+
+        // 3. Elevazione con correzione curvatura terrestre RF (k = 4/3)
+        const h1 = myGroundAlt + (parseFloat(document.getElementById('hIphone').value) || 0);
+        const h2 = targetGroundAlt + (parseFloat(document.getElementById('hTarget').value) || 0);
+        const curvDrop = (linkDistance * linkDistance) / (2 * R_EFF_RF);
+        targetElevation = Math.atan2((h2 - h1) - curvDrop, linkDistance) * 180 / Math.PI;
+
+        document.getElementById('txt-azimuth').textContent = `${targetAzimuth.toFixed(1)}°`;
+        document.getElementById('txt-elevation').textContent =
+            `${targetElevation >= 0 ? '+' : ''}${targetElevation.toFixed(1)}°`;
+
+        // Mostra il bug target sulla ghiera
+        document.getElementById('target-bug-group').style.display = 'block';
+        document.getElementById('target-bug').setAttribute('transform', `rotate(${targetAzimuth} 60 60)`);
+
         updateUI();
     }
 
-    // 4. Aggiornamento Strumenti Visivi
+    // --- AGGIORNAMENTO STRUMENTI VISIVI ---
     function updateUI() {
-        if (targetAzimuth === null) return;
+        const decl = parseFloat(document.getElementById('magDecl').value) || 0;
+        const trueHeading = smoothHeading !== null ? (smoothHeading + decl + 360) % 360 : 0;
+        const currPitch = smoothPitch !== null ? smoothPitch : 0;
 
-        // --- Logica BUSSOLA (Orizzontale) ---
-        // La bussola ruota per mostrare il Nord reale rispetto al telefono
-        const rose = document.getElementById('compass-rose');
-        rose.style.transform = `rotate(${-myHeading}deg)`;
+        // Ruota la rosa dei venti in base alla prua vera
+        document.getElementById('compass-rose').style.transform = `rotate(${-trueHeading}deg)`;
+        document.getElementById('txt-heading-curr').textContent =
+            smoothHeading !== null ? `${Math.round(trueHeading)}°` : '--°';
+        document.getElementById('txt-pitch-curr').textContent =
+            smoothPitch !== null ? `${currPitch >= 0 ? '+' : ''}${currPitch.toFixed(1)}°` : '--°';
 
-        // Il marker (bug) sulla ghiera indica l'azimuth bersaglio assoluto
-        const bug = document.getElementById('target-bug');
-        bug.style.transform = `rotate(${targetAzimuth}deg)`;
-        bug.style.transformOrigin = "50px 50px";
+        if (targetAzimuth === null || targetElevation === null) return;
 
-        // L'errore orizzontale è la differenza tra dove punta il telefono e l'azimuth
-        const diffAz = (targetAzimuth - myHeading + 540) % 360 - 180;
-        const isAzOk = Math.abs(diffAz) < 2;
-        
-        const iphoneSvg = document.getElementById('compass-iphone');
-        const txtAz = document.getElementById('txt-azimuth');
-        iphoneSvg.setAttribute('stroke', isAzOk ? colorOk : colorError);
-        txtAz.style.color = isAzOk ? colorOk : colorError;
-        bug.setAttribute('fill', isAzOk ? colorOk : colorError);
+        // --- AZIMUT (Orizzontale) ---
+        lastDiffAz = ((targetAzimuth - trueHeading + 540) % 360) - 180;
+        const azOk = sensorsActive && Math.abs(lastDiffAz) <= TOLERANCE_DEG;
+        const azColor = azOk ? COLOR_OK : COLOR_ERR;
 
+        document.getElementById('compass-iphone').setAttribute('stroke', azColor);
+        document.getElementById('iphone-tip').setAttribute('fill', azColor);
+        document.getElementById('iphone-island').setAttribute('fill', azColor);
+        document.getElementById('target-bug').setAttribute('fill', azColor);
+        document.getElementById('txt-azimuth').style.color = azColor;
 
-        // --- Logica ORIZZONTE (Verticale) ---
-        // Muoviamo lo sfondo su e giù. 1 grado = circa 4 pixel di spostamento visuale
-        const diffEl = targetElevation - myPitch;
-        const pitchBg = document.getElementById('horizon-pitch');
-        // Trasliamo in verticale rispetto al centro (-150% base)
-        const translateY = -150 + (diffEl * 2); 
-        pitchBg.style.transform = `translateY(${translateY}%)`;
-
-        const isElOk = Math.abs(diffEl) < 2;
-        const reticle = document.getElementById('horizon-reticle');
-        const txtEl = document.getElementById('txt-elevation');
-        
-        reticle.setAttribute('stroke', isElOk ? colorOk : colorError);
-        reticle.style.color = isElOk ? colorOk : colorError; // Per il rect currentColor
-        txtEl.style.color = isElOk ? colorOk : colorError;
-
-        // Audio
-        handleAudio(Math.min(Math.abs(diffAz), Math.abs(diffEl)));
-    }
-
-    // 5. Gestione Audio Beep
-    function handleAudio(error) {
-        if (!audioRunning) return;
-        clearInterval(beepTimer);
-        if (error < 2) {
-            gain.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.01); // Suono Fisso
-        } else if (error < 30) {
-            gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
-            beepTimer = setInterval(() => {
-                gain.gain.setTargetAtTime(0.1, audioCtx.currentTime, 0.01);
-                setTimeout(() => gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01), 50);
-            }, 50 + error * 20); // Beep proporzionale
+        const hintAz = document.getElementById('hint-az');
+        hintAz.style.color = azColor;
+        if (!sensorsActive) {
+            hintAz.textContent = 'IN ATTESA';
+        } else if (azOk) {
+            hintAz.textContent = '● OK';
         } else {
-            gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01); // Silenzio
+            hintAz.textContent = lastDiffAz > 0 ? `► DX ${Math.round(lastDiffAz)}°` : `◄ SX ${Math.round(Math.abs(lastDiffAz))}°`;
+        }
+
+        // --- ELEVAZIONE (Verticale) ---
+        lastDiffEl = targetElevation - currPitch;
+        const elOk = sensorsActive && Math.abs(lastDiffEl) <= TOLERANCE_DEG;
+        const elColor = elOk ? COLOR_OK : COLOR_ERR;
+
+        // Spostamento orizzonte: se devi alzare (lastDiffEl > 0), la linea d'orizzonte sta sopra il reticolo (translateY negativo)
+        const clampedEl = Math.max(-45, Math.min(45, lastDiffEl));
+        const shiftPx = -clampedEl * PX_PER_DEG;
+        document.getElementById('horizon-pitch').style.transform = `translateY(${shiftPx.toFixed(1)}px)`;
+
+        const reticle = document.getElementById('horizon-reticle');
+        reticle.setAttribute('stroke', elColor);
+        reticle.setAttribute('fill', elColor);
+        document.getElementById('txt-elevation').style.color = elColor;
+
+        const hintEl = document.getElementById('hint-el');
+        hintEl.style.color = elColor;
+        if (!sensorsActive) {
+            hintEl.textContent = 'IN ATTESA';
+        } else if (elOk) {
+            hintEl.textContent = '● OK';
+        } else {
+            hintEl.textContent = lastDiffEl > 0 ? `▲ ALZA ${lastDiffEl.toFixed(1)}°` : `▼ GIÙ ${Math.abs(lastDiffEl).toFixed(1)}°`;
         }
     }
 
-    // 6. Sblocco Sensori iPhone
-    function initSystem() {
-        document.getElementById('modal').style.display = 'none';
-        
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        osc = audioCtx.createOscillator();
-        gain = audioCtx.createGain();
-        osc.frequency.value = 880;
-        gain.gain.value = 0;
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        audioRunning = true;
-
-        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-            DeviceOrientationEvent.requestPermission().then(s => {
-                if(s === 'granted') {
-                    window.addEventListener('deviceorientation', e => {
-                        myHeading = e.webkitCompassHeading || 0; // Bussola reale iOS
-                        // Pitch iOS: beta (su/giù). Telefono piatto = 0, verticale = 90
-                        myPitch = e.beta - 90; 
-                        updateUI();
-                    });
-                } else {
-                    alert("Autorizzazione bussola negata.");
-                }
-            }).catch(console.error);
+    // --- GESTIONE SENSORI & AUDIO LOOP ---
+    function handleMainButton() {
+        if (!sensorsActive) {
+            initSensorsAndAudio();
         } else {
-            // Fallback per Android/Desktop
-            window.addEventListener('deviceorientation', e => {
-                myHeading = 360 - (e.alpha || 0);
-                myPitch = (e.beta || 90) - 90;
-                updateUI();
+            audioMuted = !audioMuted;
+            updateMainButtonUI();
+            if (audioMuted) setAudioGain(0);
+        }
+    }
+
+    function updateMainButtonUI() {
+        const btn = document.getElementById('btn-sensors');
+        btn.classList.remove('active-ok', 'muted');
+        if (!sensorsActive) {
+            btn.textContent = 'AVVIA SENSORI E AUDIO';
+        } else if (audioMuted) {
+            btn.textContent = '🔇 AUDIO DISATTIVATO';
+            btn.classList.add('muted');
+        } else {
+            btn.textContent = '🔊 AUDIO E SENSORI ON';
+            btn.classList.add('active-ok');
+        }
+    }
+
+    function toggleHoldMode() {
+        holdMode = (holdMode === 'vertical') ? 'horizontal' : 'vertical';
+        smoothPitch = null;
+        document.getElementById('btn-mode').textContent =
+            holdMode === 'vertical' ? '📱 Verticale' : '📱 Piatto';
+        updateUI();
+    }
+
+    function initSensorsAndAudio() {
+        // 1. Inizializza AudioContext direttamente nell'evento click (obbligatorio su iOS)
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!audioCtx) {
+                audioCtx = new AudioContextClass();
+                osc = audioCtx.createOscillator();
+                gainNode = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 880;
+                gainNode.gain.value = 0;
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                osc.start();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        } catch (e) {
+            console.warn('Audio non disponibile:', e);
+        }
+
+        // 2. Permesso DeviceOrientationEvent iOS 13+
+        if (typeof DeviceOrientationEvent !== 'undefined' &&
+            typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission()
+                .then((state) => {
+                    if (state === 'granted') {
+                        attachOrientationListener();
+                    } else {
+                        alert('Permesso sensori negato. Abilita "Accesso movimento e orientamento" su Safari.');
+                    }
+                })
+                .catch((err) => {
+                    console.error(err);
+                    alert('Errore attivazione sensori. Verifica di usare la pagina in HTTPS.');
+                });
+        } else {
+            attachOrientationListener();
+        }
+    }
+
+    function attachOrientationListener() {
+        if (sensorsActive) return;
+        sensorsActive = true;
+        audioMuted = false;
+        updateMainButtonUI();
+
+        window.addEventListener('deviceorientation', onDeviceOrientation, true);
+        requestAnimationFrame(audioLoop);
+    }
+
+    function onDeviceOrientation(e) {
+        // Heading magnetico iOS (gestisce correttamente lo 0° Nord)
+        let rawHeading = null;
+        if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
+            rawHeading = e.webkitCompassHeading;
+        } else if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
+            rawHeading = (360 - e.alpha) % 360;
+        }
+
+        // Controllo interferenza magnetica iOS
+        const warnEl = document.getElementById('mag-warn');
+        if (typeof e.webkitCompassAccuracy === 'number') {
+            warnEl.style.display = (e.webkitCompassAccuracy < 0 || e.webkitCompassAccuracy > 20) ? 'inline-block' : 'none';
+        }
+
+        if (rawHeading !== null) {
+            if (smoothHeading === null) {
+                smoothHeading = rawHeading;
+            } else {
+                const delta = ((rawHeading - smoothHeading + 540) % 360) - 180;
+                smoothHeading = (smoothHeading + SMOOTH_ALPHA * delta + 360) % 360;
+            }
+        }
+
+        // Pitch verticale senza salti bruschi
+        if (typeof e.beta === 'number' && !Number.isNaN(e.beta)) {
+            let rawPitch = (holdMode === 'vertical') ? (e.beta - 90) : e.beta;
+            rawPitch = Math.max(-75, Math.min(75, rawPitch));
+            if (smoothPitch === null) {
+                smoothPitch = rawPitch;
+            } else {
+                smoothPitch = smoothPitch + SMOOTH_ALPHA * (rawPitch - smoothPitch);
+            }
+        }
+
+        updateUI();
+    }
+
+    function setAudioGain(val) {
+        if (!gainNode || !audioCtx) return;
+        if (val !== lastGainVal) {
+            gainNode.gain.setTargetAtTime(val, audioCtx.currentTime, 0.015);
+            lastGainVal = val;
+        }
+    }
+
+    function audioLoop(now) {
+        if (sensorsActive && !audioMuted && targetAzimuth !== null && audioCtx) {
+            // Entrambi gli assi devono convergere entro 2° per il tono continuo
+            const err = Math.max(Math.abs(lastDiffAz), Math.abs(lastDiffEl));
+
+            if (err <= TOLERANCE_DEG) {
+                osc.frequency.setTargetAtTime(1046, audioCtx.currentTime, 0.02);
+                setAudioGain(0.14);
+                isBeeping = true;
+            } else if (err <= 35.0) {
+                osc.frequency.setTargetAtTime(880, audioCtx.currentTime, 0.02);
+                const interval = 95 + ((err - TOLERANCE_DEG) / (35 - TOLERANCE_DEG)) * 755;
+                const beepDuration = 45;
+                const elapsed = now - lastBeepTime;
+
+                if (elapsed >= interval) {
+                    lastBeepTime = now;
+                    setAudioGain(0.12);
+                    isBeeping = true;
+                } else if (isBeeping && elapsed >= beepDuration) {
+                    setAudioGain(0);
+                    isBeeping = false;
+                }
+            } else {
+                setAudioGain(0);
+                isBeeping = false;
+            }
+        } else {
+            setAudioGain(0);
+            isBeeping = false;
+        }
+
+        requestAnimationFrame(audioLoop);
+    }
+
+    // --- MODALE COORDINATE MANUALI ---
+    function openCoordsModal() {
+        const inp = document.getElementById('manual-coords-input');
+        inp.value = targetCoords ? `${targetCoords.lat.toFixed(6)}, ${targetCoords.lng.toFixed(6)}` : '';
+        document.getElementById('coords-modal').style.display = 'flex';
+        setTimeout(() => inp.focus(), 100);
+    }
+
+    function applyManualCoords() {
+        const raw = document.getElementById('manual-coords-input').value.trim();
+        const parts = raw.split(/[,\s]+/).map(Number);
+        if (parts.length >= 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1]) &&
+            Math.abs(parts[0]) <= 90 && Math.abs(parts[1]) <= 180) {
+            setTarget(parts[0], parts[1]);
+            map.fitBounds([[myCoords ? myCoords.lat : parts[0], myCoords ? myCoords.lng : parts[1]], [parts[0], parts[1]]], { padding: [30, 30], maxZoom: 17 });
+            closeModal('coords-modal');
+        } else {
+            alert('Formato non valido. Usa ad esempio: 37.50788, 15.08303');
+        }
+    }
+
+    // --- MODALE PROFILO ALTIMETRICO & VERIFICA LOS ---
+    async function openLosModal() {
+        if (!myCoords || !targetCoords) {
+            alert('Imposta prima il target sulla mappa.');
+            return;
+        }
+        const modal = document.getElementById('los-modal');
+        const statusEl = document.getElementById('los-status');
+        const svg = document.getElementById('los-svg');
+        modal.style.display = 'flex';
+        statusEl.textContent = 'Scaricamento profilo altimetrico...';
+        statusEl.style.background = '#26262d';
+        statusEl.style.color = '#ffffff';
+        svg.innerHTML = '';
+
+        const N = 15;
+        const pts = [];
+        for (let i = 0; i < N; i++) {
+            const t = i / (N - 1);
+            pts.push({
+                lat: myCoords.lat + t * (targetCoords.lat - myCoords.lat),
+                lng: myCoords.lng + t * (targetCoords.lng - myCoords.lng)
             });
         }
+
+        const elevs = await fetchElevationArray(pts);
+        if (!elevs) {
+            statusEl.textContent = 'Errore rete: impossibile scaricare il profilo.';
+            statusEl.style.background = '#5c1f1f';
+            return;
+        }
+
+        const h1User = parseFloat(document.getElementById('hIphone').value) || 0;
+        const h2User = parseFloat(document.getElementById('hTarget').value) || 0;
+        const H1 = elevs[0] + h1User;
+        const H2 = elevs[N - 1] + h2User;
+
+        let losBlocked = false;
+        let fresnelBlocked = false;
+
+        const terrEff = [];
+        const losArr = [];
+        const f60Low = [];
+
+        for (let i = 0; i < N; i++) {
+            const t = i / (N - 1);
+            const d1 = t * linkDistance;
+            const d2 = (1 - t) * linkDistance;
+            const bulge = (d1 * d2) / (2 * R_EFF_RF);
+            const zTerr = elevs[i] + bulge;
+            const zLos = H1 + t * (H2 - H1);
+            const f1 = (d1 > 0 && d2 > 0)
+                ? 17.32 * Math.sqrt(((d1 / 1000) * (d2 / 1000)) / (FREQ_GHZ * (linkDistance / 1000)))
+                : 0;
+            const zF60 = zLos - 0.6 * f1;
+
+            terrEff.push(zTerr);
+            losArr.push(zLos);
+            f60Low.push(zF60);
+
+            if (i > 0 && i < N - 1) {
+                if (zTerr >= zLos) losBlocked = true;
+                else if (zTerr >= zF60) fresnelBlocked = true;
+            }
+        }
+
+        const allZ = [...terrEff, ...losArr, ...f60Low];
+        const minZ = Math.min(...allZ) - 5;
+        const maxZ = Math.max(...allZ) + 8;
+        const spanZ = Math.max(10, maxZ - minZ);
+
+        const W = 320, H = 150, padX = 14, padY = 14;
+        const mapX = (i) => padX + (i / (N - 1)) * (W - 2 * padX);
+        const mapY = (z) => (H - padY) - ((z - minZ) / spanZ) * (H - 2 * padY);
+
+        let terrPoly = `${mapX(0)},${H - padY} `;
+        let f60Path = '';
+        for (let i = 0; i < N; i++) {
+            terrPoly += `${mapX(i).toFixed(1)},${mapY(terrEff[i]).toFixed(1)} `;
+            f60Path += `${i === 0 ? 'M' : 'L'}${mapX(i).toFixed(1)},${mapY(f60Low[i]).toFixed(1)} `;
+        }
+        terrPoly += `${mapX(N - 1)},${H - padY}`;
+
+        const beamColor = losBlocked ? COLOR_ERR : (fresnelBlocked ? '#ffbe0b' : COLOR_OK);
+
+        svg.innerHTML = `
+            <polygon points="${terrPoly}" fill="#6e4a22" stroke="#c8914b" stroke-width="1.5"/>
+            <path d="${f60Path}" fill="none" stroke="#ffbe0b" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <line x1="${mapX(0)}" y1="${mapY(H1)}" x2="${mapX(N - 1)}" y2="${mapY(H2)}" stroke="${beamColor}" stroke-width="2.2"/>
+            <line x1="${mapX(0)}" y1="${mapY(terrEff[0])}" x2="${mapX(0)}" y2="${mapY(H1)}" stroke="#0a84ff" stroke-width="3"/>
+            <line x1="${mapX(N - 1)}" y1="${mapY(terrEff[N - 1])}" x2="${mapX(N - 1)}" y2="${mapY(H2)}" stroke="#fff" stroke-width="3"/>
+            <text x="${padX}" y="12" fill="#9a9aa6" font-size="9">A (${Math.round(H1)}m)</text>
+            <text x="${W - padX}" y="12" fill="#9a9aa6" font-size="9" text-anchor="end">B (${Math.round(H2)}m)</text>
+        `;
+
+        if (losBlocked) {
+            statusEl.textContent = '❌ OSTACOLO OROGRAFICO RILEVATO';
+            statusEl.style.background = '#611818';
+            statusEl.style.color = '#ff8a8a';
+        } else if (fresnelBlocked) {
+            statusEl.textContent = '⚠ LOS LIBERA MA FRESNEL 60% PARZIALMENTE OSTRUITA';
+            statusEl.style.background = '#57450c';
+            statusEl.style.color = '#ffe07a';
+        } else {
+            statusEl.textContent = '✅ TRATTA LIBERA (LOS + 60% FRESNEL OK)';
+            statusEl.style.background = '#134d22';
+            statusEl.style.color = '#7dff9a';
+        }
     }
 
-    window.onload = initMap;
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+
+    window.onload = () => {
+        buildCompassGraphics();
+        initMap();
+    };
 </script>
 </body>
 </html>
